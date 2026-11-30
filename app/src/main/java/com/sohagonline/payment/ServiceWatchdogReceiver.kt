@@ -21,7 +21,7 @@ class ServiceWatchdogReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "ServiceWatchdog"
         const val ACTION_WATCHDOG = "com.sohagonline.payment.ACTION_WATCHDOG"
-        private const val WATCHDOG_INTERVAL_MS = 3 * 60 * 1000L // Every 3 minutes (Doze-proof)
+        private const val WATCHDOG_INTERVAL_MS = 60 * 1000L // Every 60 seconds (Doze-proof)
         private const val REQUEST_CODE_WATCHDOG = 2001
         private const val REQUEST_CODE_RESTART = 2002
 

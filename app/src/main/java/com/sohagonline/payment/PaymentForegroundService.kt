@@ -34,7 +34,7 @@ class PaymentForegroundService : Service() {
 
     companion object {
         private const val TAG = "PaymentService"
-        const val CHANNEL_ID = "sohag_payment_service_channel"
+        const val CHANNEL_ID = "sohag_payment_service_channel_v2"
         const val NOTIFICATION_ID = 1001
         const val ACTION_SCAN_AND_SYNC = "com.sohagonline.payment.ACTION_SCAN_AND_SYNC"
 
@@ -74,6 +74,7 @@ class PaymentForegroundService : Service() {
 
     private var smsObserver: ContentObserver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var screenReceiver: android.content.BroadcastReceiver? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -140,7 +141,10 @@ class PaymentForegroundService : Service() {
         // Register Network Callback to immediately sync when connectivity is restored
         registerNetworkCallback()
 
-        // Arm Doze-proof 3-minute AlarmManager watchdog
+        // Register Screen On/Off receiver to enforce WakeLock & Alarm heartbeat on screen off
+        registerScreenReceiver()
+
+        // Arm Doze-proof 60-second AlarmManager watchdog
         ServiceWatchdogReceiver.scheduleWatchdog(this)
 
         // Start background retry & cleanup loop
@@ -195,10 +199,12 @@ class PaymentForegroundService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = getString(R.string.notification_channel_desc)
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
@@ -225,7 +231,8 @@ class PaymentForegroundService : Service() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
     }
@@ -279,6 +286,7 @@ class PaymentForegroundService : Service() {
             var foundNew = false
             try {
                 val sixHoursAgo = System.currentTimeMillis() - (6 * 3600 * 1000L)
+                val scanSince = maxOf(sixHoursAgo, prefs.lastUserClearTime)
                 val projection = arrayOf(
                     Telephony.Sms._ID,
                     Telephony.Sms.ADDRESS,
@@ -287,8 +295,8 @@ class PaymentForegroundService : Service() {
                     Telephony.Sms.TYPE
                 )
 
-                val selection = "${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.TYPE} = ?"
-                val selectionArgs = arrayOf(sixHoursAgo.toString(), Telephony.Sms.MESSAGE_TYPE_INBOX.toString())
+                val selection = "${Telephony.Sms.DATE} > ? AND ${Telephony.Sms.TYPE} = ?"
+                val selectionArgs = arrayOf(scanSince.toString(), Telephony.Sms.MESSAGE_TYPE_INBOX.toString())
 
                 contentResolver.query(
                     Telephony.Sms.Inbox.CONTENT_URI,
@@ -403,6 +411,35 @@ class PaymentForegroundService : Service() {
         }
     }
 
+    private fun registerScreenReceiver() {
+        try {
+            screenReceiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    when (intent?.action) {
+                        Intent.ACTION_SCREEN_OFF -> {
+                            Log.d(TAG, "Screen turned OFF. Reinforcing WakeLock, WifiLock & 60s Alarm...")
+                            ensurePersistentLocks()
+                            ServiceWatchdogReceiver.scheduleWatchdog(applicationContext)
+                        }
+                        Intent.ACTION_SCREEN_ON -> {
+                            Log.d(TAG, "Screen turned ON. Triggering immediate inbox scan & queue flush...")
+                            ensurePersistentLocks()
+                            scanRecentInbox()
+                            processPendingQueue()
+                        }
+                    }
+                }
+            }
+            val filter = android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }
+            registerReceiver(screenReceiver, filter)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to register screen receiver: ${e.message}")
+        }
+    }
+
     private fun releasePersistentLocks() {
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
@@ -431,6 +468,12 @@ class PaymentForegroundService : Service() {
             if (networkCallback != null) {
                 val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
                 cm?.unregisterNetworkCallback(networkCallback!!)
+            }
+        } catch (_: Exception) {}
+
+        try {
+            if (screenReceiver != null) {
+                unregisterReceiver(screenReceiver)
             }
         } catch (_: Exception) {}
 

@@ -12,6 +12,7 @@ class AppPrefs(context: Context) {
         private const val KEY_DEVICE_KEY = "device_key"
         private const val KEY_DEVICE_NAME = "device_name"
         private const val KEY_LAST_CLEAN_TIME = "last_clean_time"
+        private const val KEY_LAST_USER_CLEAR_TIME = "last_user_clear_time"
         private const val KEY_IS_CONNECTED = "is_connected"
 
         // Default server URL
@@ -41,6 +42,10 @@ class AppPrefs(context: Context) {
     var lastCleanTime: Long
         get() = prefs.getLong(KEY_LAST_CLEAN_TIME, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_CLEAN_TIME, value).apply()
+
+    var lastUserClearTime: Long
+        get() = prefs.getLong(KEY_LAST_USER_CLEAR_TIME, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_USER_CLEAR_TIME, value).apply()
 
     fun isConfigured(): Boolean {
         return userEmail.isNotBlank() && deviceKey.isNotBlank() && serverUrl.isNotBlank()

@@ -145,6 +145,7 @@ class MainActivity : AppCompatActivity() {
                 .setTitle("ডাটা ক্লিয়ার")
                 .setMessage("আপনি কি সব লোকাল এসএমএস হিস্ট্রি মুছে ফেলতে চান? এতে অ্যাপের স্টোরেজ সম্পূর্ণ খালি হবে।")
                 .setPositiveButton("হ্যাঁ, মুছুন") { _, _ ->
+                    prefs.lastUserClearTime = System.currentTimeMillis()
                     db.clearAll()
                     loadDashboardData()
                     Toast.makeText(this, "সব ডাটা সফলভাবে মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
@@ -256,6 +257,9 @@ class MainActivity : AppCompatActivity() {
                     prefs.serverUrl = cleanUrl
                     prefs.userEmail = email
                     prefs.deviceKey = key
+                    if (prefs.lastUserClearTime == 0L) {
+                        prefs.lastUserClearTime = System.currentTimeMillis()
+                    }
                     prefs.isConnected = true
 
                     updateConnectionStatusUi()

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.stream.JsonReader
 import com.sohagonline.payment.data.AppPrefs
+import okhttp3.ConnectionPool
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,10 +15,12 @@ import java.util.concurrent.TimeUnit
 
 class ApiClient private constructor(private val context: Context) {
 
+    // Fresh connections (avoid dead pooled sockets after phone screen turns off)
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .writeTimeout(12, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
@@ -126,7 +129,7 @@ class ApiClient private constructor(private val context: Context) {
         }
 
         return try {
-            val ip = IpHelper.getDeviceIp(client)
+            val ip = IpHelper.getFastIp()
             val cleanUrl = "${prefs.serverUrl.trimEnd('/')}/api/add-data"
 
             val formBody = FormBody.Builder()

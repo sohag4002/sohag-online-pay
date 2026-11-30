@@ -74,14 +74,22 @@ class SmsReceiver : BroadcastReceiver() {
         // Ensure background foreground service is running
         PaymentForegroundService.startService(context)
 
-        // Hold WakeLock and goAsync so Android won't freeze the process during server sync
+        // Hold WakeLock, WifiLock and goAsync so CPU & Wi-Fi stay awake when screen is off
         val pendingResult = goAsync()
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val wakeLock = powerManager?.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "SohagOnline::SmsReceiverWakeLock"
         )
-        wakeLock?.acquire(30_000L) // 30-sec safety timeout
+        wakeLock?.acquire(30_000L)
+
+        val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+        val wifiLock = wifiManager?.createWifiLock(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            else @Suppress("DEPRECATION") android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+            "SohagOnline::SmsReceiverWifiLock"
+        )
+        try { wifiLock?.acquire() } catch (_: Exception) {}
 
         executor.execute {
             try {
@@ -189,6 +197,11 @@ class SmsReceiver : BroadcastReceiver() {
                 try {
                     if (wakeLock?.isHeld == true) {
                         wakeLock.release()
+                    }
+                } catch (_: Exception) {}
+                try {
+                    if (wifiLock?.isHeld == true) {
+                        wifiLock.release()
                     }
                 } catch (_: Exception) {}
                 pendingResult.finish()
