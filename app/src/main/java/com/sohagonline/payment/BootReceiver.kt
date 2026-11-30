@@ -12,16 +12,21 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        Log.d(TAG, "Device boot/restart event received: $action")
+        Log.d(TAG, "System event received: $action")
 
         when (action) {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             "android.intent.action.QUICKBOOT_POWERON",
             "com.htc.intent.action.QUICKBOOT_POWERON",
-            Intent.ACTION_REBOOT -> {
-                Log.i(TAG, "Starting PaymentForegroundService after device boot/reboot...")
-                PaymentForegroundService.startService(context)
+            Intent.ACTION_REBOOT,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_USER_PRESENT,
+            Intent.ACTION_POWER_CONNECTED -> {
+                Log.i(TAG, "Ensuring PaymentForegroundService & Watchdog are active ($action)...")
+                PaymentForegroundService.startServiceAndSync(context)
+                ServiceWatchdogReceiver.scheduleWatchdog(context)
+                ServiceWatchdogReceiver.enqueueNetworkConnectedSync(context)
             }
         }
     }

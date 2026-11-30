@@ -28,9 +28,10 @@ class CleanupWorker(
             Log.e("CleanupWorker", "Error purging records: ${e.message}")
         }
 
-        // 2. Watchdog: Ensure PaymentForegroundService is running 24/7
+        // 2. Watchdog: Ensure PaymentForegroundService & Alarm Watchdog are running 24/7
         try {
-            PaymentForegroundService.startService(context)
+            com.sohagonline.payment.PaymentForegroundService.startServiceAndSync(context)
+            com.sohagonline.payment.ServiceWatchdogReceiver.scheduleWatchdog(context)
         } catch (e: Exception) {
             Log.e("CleanupWorker", "Error starting service in watchdog: ${e.message}")
         }

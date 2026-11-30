@@ -1,7 +1,6 @@
 package com.sohagonline.payment
 
 import android.Manifest
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,12 +14,12 @@ import android.database.ContentObserver
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
 import android.provider.Telephony
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -37,6 +36,7 @@ class PaymentForegroundService : Service() {
         private const val TAG = "PaymentService"
         const val CHANNEL_ID = "sohag_payment_service_channel"
         const val NOTIFICATION_ID = 1001
+        const val ACTION_SCAN_AND_SYNC = "com.sohagonline.payment.ACTION_SCAN_AND_SYNC"
 
         fun startService(context: Context) {
             val intent = Intent(context, PaymentForegroundService::class.java)
@@ -44,6 +44,19 @@ class PaymentForegroundService : Service() {
                 ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start foreground service: ${e.message}")
+                ServiceWatchdogReceiver.enqueueNetworkConnectedSync(context)
+            }
+        }
+
+        fun startServiceAndSync(context: Context) {
+            val intent = Intent(context, PaymentForegroundService::class.java).apply {
+                action = ACTION_SCAN_AND_SYNC
+            }
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start/sync foreground service: ${e.message}")
+                ServiceWatchdogReceiver.enqueueNetworkConnectedSync(context)
             }
         }
 
@@ -62,10 +75,17 @@ class PaymentForegroundService : Service() {
     private var smsObserver: ContentObserver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     private val retryRunnable = object : Runnable {
         override fun run() {
-            // 1. Scan SMS inbox in case any broadcast was missed or delayed
+            // Keep Watchdog alarm armed
+            ServiceWatchdogReceiver.scheduleWatchdog(applicationContext)
+
+            // Ensure persistent wake lock stays held when configured
+            ensurePersistentLocks()
+
+            // 1. Scan SMS inbox (last 6 hours) in case any broadcast was missed or offline
             scanRecentInbox()
 
             // 2. Process any pending queue
@@ -80,7 +100,7 @@ class PaymentForegroundService : Service() {
             // 4. Update status notification
             updateNotification()
 
-            handler.postDelayed(this, 15_000L) // Scan and retry every 15 seconds
+            handler.postDelayed(this, 15_000L)
         }
     }
 
@@ -94,11 +114,25 @@ class PaymentForegroundService : Service() {
         val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
         wakeLock = powerManager?.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "SohagOnline::PaymentServiceWakeLock"
-        )
+            "SohagOnline::PersistentServiceLock"
+        )?.apply {
+            setReferenceCounted(false)
+        }
+
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val lockMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            @Suppress("DEPRECATION")
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
+        wifiLock = wifiManager?.createWifiLock(lockMode, "SohagOnline::PersistentWifiLock")?.apply {
+            setReferenceCounted(false)
+        }
 
         createNotificationChannel()
         startInForeground()
+        ensurePersistentLocks()
 
         // Register ContentObserver to capture all SMS directly from the device SMS provider
         registerSmsObserver()
@@ -106,30 +140,51 @@ class PaymentForegroundService : Service() {
         // Register Network Callback to immediately sync when connectivity is restored
         registerNetworkCallback()
 
+        // Arm Doze-proof 3-minute AlarmManager watchdog
+        ServiceWatchdogReceiver.scheduleWatchdog(this)
+
         // Start background retry & cleanup loop
         handler.post(retryRunnable)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "PaymentForegroundService onStartCommand")
+        Log.d(TAG, "PaymentForegroundService onStartCommand (${intent?.action})")
         startInForeground()
-        // If observer is not registered (e.g. permission was granted later), try registering
+        ensurePersistentLocks()
+
         if (smsObserver == null) {
             registerSmsObserver()
         }
+
+        if (intent?.action == ACTION_SCAN_AND_SYNC) {
+            scanRecentInbox()
+            processPendingQueue()
+        }
+
         return START_STICKY
     }
 
-    private fun startInForeground() {
-        val notification = buildNotification("⚡ সোহাগ অনলাইন পেমেন্ট গেটওয়ে সক্রিয় আছে", "এসএমএস পর্যবেক্ষণ ও অটো সার্ভার সিঙ্ক চালু")
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Android 14+ requires dataSync type
-                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            } else {
-                startForeground(NOTIFICATION_ID, notification)
+    private fun ensurePersistentLocks() {
+        try {
+            if (prefs.isConfigured()) {
+                if (wakeLock?.isHeld == false) {
+                    wakeLock?.acquire()
+                }
+                if (wifiLock?.isHeld == false) {
+                    wifiLock?.acquire()
+                }
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not acquire persistent locks: ${e.message}")
+        }
+    }
+
+    private fun startInForeground() {
+        val notification = buildNotification("⚡ সোহাগ অনলাইন পেমেন্ট গেটওয়ে ২৪/৭ সক্রিয়", "এসএমএস পর্যবেক্ষণ ও অটো সার্ভার সিঙ্ক চালু")
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Android 14/15+: use SPECIAL_USE to avoid 6-hour dataSync runtime cap
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -162,7 +217,7 @@ class PaymentForegroundService : Service() {
         )
 
         val counts = if (::db.isInitialized) db.getCounts() else Triple(0, 0, 0)
-        val statusText = "সফল: ${counts.second} | পেন্ডিং: ${counts.third} • অটো সিঙ্ক ও রিডার সক্রিয়"
+        val statusText = "সফল: ${counts.second} | পেন্ডিং: ${counts.third} • ২৪/৭ অটো সিঙ্ক সক্রিয়"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
@@ -178,7 +233,7 @@ class PaymentForegroundService : Service() {
     private fun updateNotification() {
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            val notification = buildNotification("⚡ সোহাগ অনলাইন পেমেন্ট গেটওয়ে সক্রিয় আছে", "")
+            val notification = buildNotification("⚡ সোহাগ অনলাইন পেমেন্ট গেটওয়ে ২৪/৭ সক্রিয়", "")
             manager?.notify(NOTIFICATION_ID, notification)
         } catch (e: Exception) {
             Log.e(TAG, "Error updating notification: ${e.message}")
@@ -187,7 +242,6 @@ class PaymentForegroundService : Service() {
 
     /**
      * Engine 2: Real-time SMS ContentObserver.
-     * Triggers whenever ANY SMS is written to the device SMS database (by RCS, Google Messages, OEM apps).
      */
     private fun registerSmsObserver() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
@@ -215,8 +269,7 @@ class PaymentForegroundService : Service() {
     }
 
     /**
-     * Engine 3: Inbox Polling & Scanning.
-     * Scans the latest incoming SMS in the inbox (last 15 minutes) to guarantee zero missed messages.
+     * Engine 3: Inbox Polling & Scanning (6-hour lookback so offline/sleep gaps never lose SMS).
      */
     fun scanRecentInbox() {
         if (!prefs.isConfigured()) return
@@ -224,10 +277,8 @@ class PaymentForegroundService : Service() {
 
         executor.execute {
             var foundNew = false
-            acquireWakeLock(15_000L)
-
             try {
-                val fifteenMinutesAgo = System.currentTimeMillis() - (15 * 60 * 1000L)
+                val sixHoursAgo = System.currentTimeMillis() - (6 * 3600 * 1000L)
                 val projection = arrayOf(
                     Telephony.Sms._ID,
                     Telephony.Sms.ADDRESS,
@@ -237,14 +288,14 @@ class PaymentForegroundService : Service() {
                 )
 
                 val selection = "${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.TYPE} = ?"
-                val selectionArgs = arrayOf(fifteenMinutesAgo.toString(), Telephony.Sms.MESSAGE_TYPE_INBOX.toString())
+                val selectionArgs = arrayOf(sixHoursAgo.toString(), Telephony.Sms.MESSAGE_TYPE_INBOX.toString())
 
                 contentResolver.query(
                     Telephony.Sms.Inbox.CONTENT_URI,
                     projection,
                     selection,
                     selectionArgs,
-                    "${Telephony.Sms.DATE} DESC LIMIT 15"
+                    "${Telephony.Sms.DATE} DESC LIMIT 30"
                 )?.use { cursor ->
                     val idxAddress = cursor.getColumnIndex(Telephony.Sms.ADDRESS)
                     val idxBody = cursor.getColumnIndex(Telephony.Sms.BODY)
@@ -260,10 +311,7 @@ class PaymentForegroundService : Service() {
                         val cleanSender = sender.trim()
                         val cleanBody = body.trim()
 
-                        // Check if it's a payment SMS
                         if (!SmsReceiver.isPaymentSms(cleanSender, cleanBody)) continue
-
-                        // Check if already stored in our database
                         if (db.isSmsDuplicate(cleanSender, cleanBody)) continue
 
                         Log.i(TAG, "Inbox Scanner detected new SMS from [$cleanSender]: $cleanBody")
@@ -277,7 +325,6 @@ class PaymentForegroundService : Service() {
                         val insertedId = db.insertSms(record)
                         foundNew = true
 
-                        // Immediately upload to server
                         try {
                             val response = apiClient.sendSms(cleanSender, cleanBody)
                             if (response.isSuccess) {
@@ -293,8 +340,6 @@ class PaymentForegroundService : Service() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error scanning SMS inbox: ${e.message}", e)
-            } finally {
-                releaseWakeLock()
             }
 
             if (foundNew) {
@@ -307,28 +352,23 @@ class PaymentForegroundService : Service() {
         if (!prefs.isConfigured()) return
 
         executor.execute {
-            val pendingList = db.getPendingSms(limit = 10)
+            val pendingList = db.getPendingSms(limit = 15)
             if (pendingList.isNotEmpty()) {
                 Log.d(TAG, "Processing ${pendingList.size} pending SMS...")
                 var changed = false
-                acquireWakeLock(20_000L)
 
-                try {
-                    for (sms in pendingList) {
-                        try {
-                            val response = apiClient.sendSms(sms.address, sms.message)
-                            if (response.isSuccess) {
-                                db.updateStatus(sms.id, SmsRecord.STATUS_SUCCESS, response.message)
-                                changed = true
-                            } else {
-                                db.updateStatus(sms.id, SmsRecord.STATUS_PENDING, response.message)
-                            }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Failed to retry SMS #${sms.id}: ${e.message}")
+                for (sms in pendingList) {
+                    try {
+                        val response = apiClient.sendSms(sms.address, sms.message)
+                        if (response.isSuccess) {
+                            db.updateStatus(sms.id, SmsRecord.STATUS_SUCCESS, response.message)
+                            changed = true
+                        } else {
+                            db.updateStatus(sms.id, SmsRecord.STATUS_PENDING, response.message)
                         }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to retry SMS #${sms.id}: ${e.message}")
                     }
-                } finally {
-                    releaseWakeLock()
                 }
 
                 if (changed) {
@@ -346,8 +386,14 @@ class PaymentForegroundService : Service() {
                     override fun onAvailable(network: Network) {
                         super.onAvailable(network)
                         Log.d(TAG, "Internet connectivity restored! Triggering immediate sync & scan...")
-                        processPendingQueue()
                         scanRecentInbox()
+                        processPendingQueue()
+                    }
+
+                    override fun onLost(network: Network) {
+                        super.onLost(network)
+                        Log.w(TAG, "Internet connection lost. Scheduling WorkManager restore sync...")
+                        ServiceWatchdogReceiver.enqueueNetworkConnectedSync(applicationContext)
                     }
                 }
                 cm?.registerDefaultNetworkCallback(networkCallback!!)
@@ -357,47 +403,22 @@ class PaymentForegroundService : Service() {
         }
     }
 
-    private fun acquireWakeLock(timeoutMs: Long) {
+    private fun releasePersistentLocks() {
         try {
-            if (wakeLock?.isHeld == false) {
-                wakeLock?.acquire(timeoutMs)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not acquire wake lock: ${e.message}")
-        }
-    }
-
-    private fun releaseWakeLock() {
-        try {
-            if (wakeLock?.isHeld == true) {
-                wakeLock?.release()
-            }
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+            if (wifiLock?.isHeld == true) wifiLock?.release()
         } catch (_: Exception) {}
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        Log.w(TAG, "App task removed from recent apps! Rescheduling service restart...")
-
-        val restartIntent = Intent(applicationContext, PaymentForegroundService::class.java)
-        val restartPendingIntent = PendingIntent.getService(
-            applicationContext,
-            1,
-            restartIntent,
-            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-        alarmManager?.set(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            SystemClock.elapsedRealtime() + 1000,
-            restartPendingIntent
-        )
+        Log.w(TAG, "App task removed from recent apps! Scheduling immediate resurrection...")
+        ServiceWatchdogReceiver.triggerImmediateRestart(applicationContext, 1000L)
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        Log.w(TAG, "PaymentForegroundService onDestroy. Restarting...")
+        Log.w(TAG, "PaymentForegroundService onDestroy. Scheduling resurrection...")
         handler.removeCallbacks(retryRunnable)
 
         try {
@@ -413,10 +434,10 @@ class PaymentForegroundService : Service() {
             }
         } catch (_: Exception) {}
 
-        releaseWakeLock()
+        releasePersistentLocks()
 
-        // Resurrect service
-        startService(applicationContext)
+        // Resurrect via AlarmManager + WorkManager
+        ServiceWatchdogReceiver.triggerImmediateRestart(applicationContext, 1000L)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

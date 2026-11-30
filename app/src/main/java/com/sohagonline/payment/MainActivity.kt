@@ -68,8 +68,9 @@ class MainActivity : AppCompatActivity() {
         checkPermissions()
         handleIncomingDeepLink(intent)
 
-        // Ensure 24/7 foreground service is running
-        PaymentForegroundService.startService(this)
+        // Ensure 24/7 foreground service & Doze-proof watchdog are running
+        PaymentForegroundService.startServiceAndSync(this)
+        ServiceWatchdogReceiver.scheduleWatchdog(this)
 
         loadDashboardData()
     }
