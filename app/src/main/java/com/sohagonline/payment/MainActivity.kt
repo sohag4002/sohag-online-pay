@@ -136,6 +136,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Collapsible Permission Header Toggle
+        binding.headerPermToggle.setOnClickListener {
+            val isVisible = binding.layoutPermDetails.visibility == View.VISIBLE
+            binding.layoutPermDetails.visibility = if (isVisible) View.GONE else View.VISIBLE
+            binding.tvPermArrow.text = if (isVisible) "▾" else "▴"
+        }
+
         // Permission Health Card Buttons
         binding.btnNotificationAccess.setOnClickListener {
             AutoStartHelper.openNotificationListenerSettings(this)
@@ -240,6 +247,15 @@ class MainActivity : AppCompatActivity() {
 
         val allOk = smsOk && batteryOk && notifOk
         styleStatusPill(binding.tvPermOverallBadge, allOk, "✓ সব প্রস্তুত", "সেটআপ বাকি")
+
+        // Auto-collapse when all permissions are enabled; auto-expand only if something is missing
+        if (!allOk) {
+            binding.layoutPermDetails.visibility = View.VISIBLE
+            binding.tvPermArrow.text = "▴"
+        } else {
+            binding.layoutPermDetails.visibility = View.GONE
+            binding.tvPermArrow.text = "▾"
+        }
 
         binding.btnNotificationAccess.visibility = if (notifOk) View.GONE else View.VISIBLE
     }
