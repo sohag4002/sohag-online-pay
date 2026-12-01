@@ -93,6 +93,10 @@ object AutoStartHelper {
         }
 
         // Generic application settings fallback
+        return openAppDetailsSettings(context)
+    }
+
+    fun openAppDetailsSettings(context: Context): Boolean {
         return try {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:${context.packageName}")
@@ -102,6 +106,49 @@ object AutoStartHelper {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    fun isNotificationListenerEnabled(context: Context): Boolean {
+        return try {
+            val enabledListeners = Settings.Secure.getString(
+                context.contentResolver,
+                "enabled_notification_listeners"
+            ) ?: return false
+            val myComponent = ComponentName(context, PaymentNotificationListener::class.java).flattenToString()
+            enabledListeners.contains(myComponent) || enabledListeners.contains(context.packageName)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun openNotificationListenerSettings(context: Context): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            openAppDetailsSettings(context)
+        }
+    }
+
+    fun openMiuiBatterySaverSettings(context: Context): Boolean {
+        return try {
+            val intent = Intent().apply {
+                component = ComponentName(
+                    "com.miui.powerkeeper",
+                    "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
+                )
+                putExtra("package_name", context.packageName)
+                putExtra("package_label", "Sohag Online Payment")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            openAutoStartSettings(context)
         }
     }
 }

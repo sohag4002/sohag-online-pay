@@ -284,6 +284,9 @@ class PaymentForegroundService : Service() {
 
         executor.execute {
             var foundNew = false
+            val taskPm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val taskWakeLock = taskPm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SohagOnline::InboxScanLock")
+            taskWakeLock?.acquire(25_000L)
             try {
                 val sixHoursAgo = System.currentTimeMillis() - (6 * 3600 * 1000L)
                 val scanSince = maxOf(sixHoursAgo, prefs.lastUserClearTime)
@@ -348,6 +351,8 @@ class PaymentForegroundService : Service() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error scanning SMS inbox: ${e.message}", e)
+            } finally {
+                try { if (taskWakeLock?.isHeld == true) taskWakeLock.release() } catch (_: Exception) {}
             }
 
             if (foundNew) {
@@ -364,19 +369,26 @@ class PaymentForegroundService : Service() {
             if (pendingList.isNotEmpty()) {
                 Log.d(TAG, "Processing ${pendingList.size} pending SMS...")
                 var changed = false
+                val taskPm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val taskWakeLock = taskPm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SohagOnline::QueueFlushLock")
+                taskWakeLock?.acquire(25_000L)
 
-                for (sms in pendingList) {
-                    try {
-                        val response = apiClient.sendSms(sms.address, sms.message)
-                        if (response.isSuccess) {
-                            db.updateStatus(sms.id, SmsRecord.STATUS_SUCCESS, response.message)
-                            changed = true
-                        } else {
-                            db.updateStatus(sms.id, SmsRecord.STATUS_PENDING, response.message)
+                try {
+                    for (sms in pendingList) {
+                        try {
+                            val response = apiClient.sendSms(sms.address, sms.message)
+                            if (response.isSuccess) {
+                                db.updateStatus(sms.id, SmsRecord.STATUS_SUCCESS, response.message)
+                                changed = true
+                            } else {
+                                db.updateStatus(sms.id, SmsRecord.STATUS_PENDING, response.message)
+                            }
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to retry SMS #${sms.id}: ${e.message}")
                         }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Failed to retry SMS #${sms.id}: ${e.message}")
                     }
+                } finally {
+                    try { if (taskWakeLock?.isHeld == true) taskWakeLock.release() } catch (_: Exception) {}
                 }
 
                 if (changed) {

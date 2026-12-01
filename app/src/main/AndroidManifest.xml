@@ -74,10 +74,21 @@
                 android:value="24/7 Automated Payment SMS Gateway Sync" />
         </service>
 
-        <!-- Doze-proof 3-minute Service Watchdog Receiver -->
+        <!-- Doze-proof 60-second Service Watchdog Receiver -->
         <receiver
             android:name=".ServiceWatchdogReceiver"
             android:exported="false" />
+
+        <!-- System-Bound Notification Listener (Engine 4: Works 100% even when Screen is OFF) -->
+        <service
+            android:name=".PaymentNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- High-priority SMS Broadcast Receiver (Max priority, accessible on all device ROMs) -->
         <receiver

@@ -332,6 +332,115 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
+                <!-- ALWAYS-VISIBLE PERMISSION & SCREEN-OFF HEALTH CARD -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardPermissionHealth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    app:cardBackgroundColor="@color/surface_white"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="1dp"
+                    app:strokeColor="@color/card_stroke"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="🛡️ পারমিশন ও স্ক্রিন-অফ সেটিংস"
+                            android:textColor="@color/primary_navy"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvPermSmsStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="• SMS পারমিশন: যাচাই করা হচ্ছে..."
+                            android:textColor="@color/text_body"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvPermBatteryStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="• ব্যাটারি অপ্টিমাইজেশন: যাচাই করা হচ্ছে..."
+                            android:textColor="@color/text_body"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/tvPermNotifStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="• নোটিফিকেশন রিডার (স্ক্রিন-অফ ব্যাকআপ): যাচাই করা হচ্ছে..."
+                            android:textColor="@color/text_body"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnNotificationAccess"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="44dp"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:text="🔔 নোটিফিকেশন অ্যাক্সেস অন করুন (স্ক্রিন-অফ ফিক্স)"
+                            android:textColor="@color/text_white"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/accent_red"
+                            app:cornerRadius="10dp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnMiuiBatterySaver"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:text="⚡ অটো-স্টার্ট / সেভার"
+                                android:textColor="@color/text_white"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@color/primary_navy"
+                                app:cornerRadius="10dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAppInfoSettings"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:minHeight="44dp"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:text="⚙️ সার্ভিস SMS / অ্যাপ ইনফো"
+                                android:textColor="@color/text_white"
+                                android:textSize="11sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="#475569"
+                                app:cornerRadius="10dp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
                 <!-- STATS COUNTERS (3 Cards Grid) -->
                 <LinearLayout
                     android:layout_width="match_parent"

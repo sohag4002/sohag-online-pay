@@ -136,6 +136,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Permission Health Card Buttons
+        binding.btnNotificationAccess.setOnClickListener {
+            AutoStartHelper.openNotificationListenerSettings(this)
+            Toast.makeText(this, "লিস্ট থেকে Sohag Online Payment খুঁজে Allow করুন", Toast.LENGTH_LONG).show()
+        }
+
+        binding.btnMiuiBatterySaver.setOnClickListener {
+            AutoStartHelper.openMiuiBatterySaverSettings(this)
+        }
+
+        binding.btnAppInfoSettings.setOnClickListener {
+            AutoStartHelper.openAppDetailsSettings(this)
+            Toast.makeText(this, "Permissions / Other permissions থেকে Service SMS ও Autostart অন করুন", Toast.LENGTH_LONG).show()
+        }
+
         // Test SMS Button
         binding.btnTestSms.setOnClickListener { triggerTestSms() }
 
@@ -197,7 +212,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePermissionCardVisibility() {
-        binding.cardSmsPermissionWarning.visibility = if (hasSmsPermission()) View.GONE else View.VISIBLE
+        val smsOk = hasSmsPermission()
+        val batteryOk = AutoStartHelper.isBatteryOptimizationIgnored(this)
+        val notifOk = AutoStartHelper.isNotificationListenerEnabled(this)
+
+        binding.cardSmsPermissionWarning.visibility = if (smsOk) View.GONE else View.VISIBLE
+
+        binding.tvPermSmsStatus.text = if (smsOk) "• SMS পারমিশন: ✅ চালু আছে" else "• SMS পারমিশন: ⚠️ বন্ধ (চালু করুন)"
+        binding.tvPermBatteryStatus.text = if (batteryOk) "• ব্যাটারি পারমিশন: ✅ চালু আছে" else "• ব্যাটারি পারমিশন: ⚠️ বন্ধ (চালু করুন)"
+        binding.tvPermNotifStatus.text = if (notifOk) "• নোটিফিকেশন অ্যাক্সেস (স্ক্রিন-অফ রিডার): ✅ চালু আছে" else "• নোটিফিকেশন অ্যাক্সেস (স্ক্রিন-অফ রিডার): ⚠️ বন্ধ — নিচের বাটনে অন করুন"
+        binding.btnNotificationAccess.visibility = if (notifOk) View.GONE else View.VISIBLE
     }
 
     private fun updateBatteryCardVisibility() {
