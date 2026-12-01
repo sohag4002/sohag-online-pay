@@ -66,7 +66,8 @@ class PaymentForegroundService : Service() {
         }
     }
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = java.util.concurrent.Executors.newFixedThreadPool(3)
+    private val isScanning = java.util.concurrent.atomic.AtomicBoolean(false)
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var db: DatabaseHelper
     private lateinit var prefs: AppPrefs
@@ -281,6 +282,7 @@ class PaymentForegroundService : Service() {
     fun scanRecentInbox() {
         if (!prefs.isConfigured()) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
+        if (!isScanning.compareAndSet(false, true)) return
 
         executor.execute {
             var foundNew = false
@@ -352,6 +354,7 @@ class PaymentForegroundService : Service() {
             } catch (e: Exception) {
                 Log.e(TAG, "Error scanning SMS inbox: ${e.message}", e)
             } finally {
+                isScanning.set(false)
                 try { if (taskWakeLock?.isHeld == true) taskWakeLock.release() } catch (_: Exception) {}
             }
 

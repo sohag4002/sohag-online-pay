@@ -146,19 +146,30 @@ class ApiClient private constructor(private val context: Context) {
                 .header("User-Agent", "SohagOnlinePayment-Android/1.0")
                 .build()
 
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string() ?: ""
-                Log.d(TAG, "addMessage Response for $address: $body")
+            var lastException: Exception? = null
+            for (attempt in 1..2) {
+                try {
+                    client.newCall(request).execute().use { response ->
+                        val body = response.body?.string() ?: ""
+                        Log.d(TAG, "addMessage Response for $address (attempt $attempt): $body")
 
-                if (response.isSuccessful && body.isNotBlank()) {
-                    val (status, msg) = parseJsonResponse(body)
-                    // Status 1 = Data inserted successfully or Already exists
-                    val isSuccess = (status == "1")
-                    ApiResponse(isSuccess, status, msg)
-                } else {
-                    ApiResponse(false, "0", "HTTP Error: ${response.code}")
+                        if (response.isSuccessful && body.isNotBlank()) {
+                            val (status, msg) = parseJsonResponse(body)
+                            val isSuccess = (status == "1")
+                            return ApiResponse(isSuccess, status, msg)
+                        } else {
+                            return ApiResponse(false, "0", "HTTP Error: ${response.code}")
+                        }
+                    }
+                } catch (e: Exception) {
+                    lastException = e
+                    Log.w(TAG, "Attempt $attempt failed for $address: ${e.message}")
+                    if (attempt == 1) {
+                        try { Thread.sleep(300) } catch (_: InterruptedException) {}
+                    }
                 }
             }
+            ApiResponse(false, "0", lastException?.message ?: "Network error")
         } catch (e: Exception) {
             Log.e(TAG, "Send SMS failed: ${e.message}", e)
             ApiResponse(false, "0", e.message ?: "Network error")

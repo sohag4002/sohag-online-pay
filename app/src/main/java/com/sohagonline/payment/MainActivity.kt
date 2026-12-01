@@ -142,13 +142,29 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "লিস্ট থেকে Sohag Online Payment খুঁজে Allow করুন", Toast.LENGTH_LONG).show()
         }
 
+        binding.tvPermSmsStatus.setOnClickListener {
+            if (!hasSmsPermission()) requestSmsPermissions()
+        }
+
+        binding.tvPermBatteryStatus.setOnClickListener {
+            if (!AutoStartHelper.isBatteryOptimizationIgnored(this)) {
+                AutoStartHelper.requestIgnoreBatteryOptimization(this)
+            } else {
+                AutoStartHelper.openMiuiBatterySaverSettings(this)
+            }
+        }
+
+        binding.tvPermNotifStatus.setOnClickListener {
+            AutoStartHelper.openNotificationListenerSettings(this)
+        }
+
         binding.btnMiuiBatterySaver.setOnClickListener {
-            AutoStartHelper.openMiuiBatterySaverSettings(this)
+            showAutostartGuideDialog()
         }
 
         binding.btnAppInfoSettings.setOnClickListener {
             AutoStartHelper.openAppDetailsSettings(this)
-            Toast.makeText(this, "Permissions / Other permissions থেকে Service SMS ও Autostart অন করুন", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "App Info থেকে Autostart, Battery (No restrictions) ও Service SMS চেক করুন", Toast.LENGTH_LONG).show()
         }
 
         // Test SMS Button
@@ -218,10 +234,54 @@ class MainActivity : AppCompatActivity() {
 
         binding.cardSmsPermissionWarning.visibility = if (smsOk) View.GONE else View.VISIBLE
 
-        binding.tvPermSmsStatus.text = if (smsOk) "• SMS পারমিশন: ✅ চালু আছে" else "• SMS পারমিশন: ⚠️ বন্ধ (চালু করুন)"
-        binding.tvPermBatteryStatus.text = if (batteryOk) "• ব্যাটারি পারমিশন: ✅ চালু আছে" else "• ব্যাটারি পারমিশন: ⚠️ বন্ধ (চালু করুন)"
-        binding.tvPermNotifStatus.text = if (notifOk) "• নোটিফিকেশন অ্যাক্সেস (স্ক্রিন-অফ রিডার): ✅ চালু আছে" else "• নোটিফিকেশন অ্যাক্সেস (স্ক্রিন-অফ রিডার): ⚠️ বন্ধ — নিচের বাটনে অন করুন"
+        styleStatusPill(binding.tvPermSmsStatus, smsOk, "✓ চালু", "চালু করুন")
+        styleStatusPill(binding.tvPermBatteryStatus, batteryOk, "✓ চালু", "চালু করুন")
+        styleStatusPill(binding.tvPermNotifStatus, notifOk, "✓ চালু", "চালু করুন")
+
+        val allOk = smsOk && batteryOk && notifOk
+        styleStatusPill(binding.tvPermOverallBadge, allOk, "✓ সব প্রস্তুত", "সেটআপ বাকি")
+
         binding.btnNotificationAccess.visibility = if (notifOk) View.GONE else View.VISIBLE
+    }
+
+    private fun styleStatusPill(view: android.widget.TextView, isOk: Boolean, okText: String, warnText: String) {
+        if (isOk) {
+            view.text = okText
+            view.setTextColor(android.graphics.Color.parseColor("#15803D"))
+            view.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#DCFCE7"))
+        } else {
+            view.text = warnText
+            view.setTextColor(android.graphics.Color.parseColor("#B91C1C"))
+            view.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#FEE2E2"))
+        }
+    }
+
+    private fun showAutostartGuideDialog() {
+        val guideMsg = """
+            আপনার ফোনে (বিশেষ করে Xiaomi / Redmi / POCO) স্ক্রিন বন্ধ অবস্থায় অ্যাপ ২৪ ঘণ্টা চালু রাখতে নিচের ৩টি অপশন সেট করুন:
+
+            ১. Autostart (স্বয়ংক্রিয় চালু):
+               App Info -> Autostart (অথবা Background autostart) -> ON করুন।
+               *(Xiaomi ফোনে সরাসরি না পেলে: Settings -> Apps -> Manage apps -> Sohag Online Payment -> Autostart ON করুন)*
+
+            ২. Battery Saver:
+               App Info -> Battery saver -> "No restrictions" সিলেক্ট করুন।
+
+            ৩. Service SMS (গুরুত্বপূর্ণ):
+               App Info -> Other permissions -> "Service SMS" -> Always allow দিন।
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("🚀 অটো-স্টার্ট ও স্ক্রিন-অফ গাইড")
+            .setMessage(guideMsg)
+            .setPositiveButton("অটো-স্টার্ট পেজ খুলুন") { _, _ ->
+                AutoStartHelper.openAutoStartSettings(this)
+            }
+            .setNeutralButton("ব্যাটারি সেভার (No Restrictions)") { _, _ ->
+                AutoStartHelper.openMiuiBatterySaverSettings(this)
+            }
+            .setNegativeButton("বন্ধ করুন", null)
+            .show()
     }
 
     private fun updateBatteryCardVisibility() {

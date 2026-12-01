@@ -340,7 +340,7 @@
                     android:layout_marginBottom="14dp"
                     app:cardBackgroundColor="@color/surface_white"
                     app:cardCornerRadius="16dp"
-                    app:cardElevation="1dp"
+                    app:cardElevation="2dp"
                     app:strokeColor="@color/card_stroke"
                     app:strokeWidth="1dp">
 
@@ -348,42 +348,181 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:padding="16dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <!-- Header Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="🛡️ পারমিশন ও স্ক্রিন-অফ সেটিংস"
-                            android:textColor="@color/primary_navy"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/tvPermSmsStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="• SMS পারমিশন: যাচাই করা হচ্ছে..."
-                            android:textColor="@color/text_body"
-                            android:textSize="12sp" />
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="🛡️ ২৪/৭ ও স্ক্রিন-অফ স্ট্যাটাস"
+                                android:textColor="@color/primary_navy"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
 
-                        <TextView
-                            android:id="@+id/tvPermBatteryStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="• ব্যাটারি অপ্টিমাইজেশন: যাচাই করা হচ্ছে..."
-                            android:textColor="@color/text_body"
-                            android:textSize="12sp" />
+                            <TextView
+                                android:id="@+id/tvPermOverallBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/card_rounded"
+                                android:backgroundTint="#DCFCE7"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="4dp"
+                                android:text="✓ প্রস্তুত"
+                                android:textColor="#15803D"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/tvPermNotifStatus"
-                            android:layout_width="wrap_content"
+                        <!-- Row 1: SMS Permission -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="• নোটিফিকেশন রিডার (স্ক্রিন-অফ ব্যাকআপ): যাচাই করা হচ্ছে..."
-                            android:textColor="@color/text_body"
-                            android:textSize="12sp" />
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/card_rounded"
+                            android:backgroundTint="#F8FAFC"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="10dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="📩 SMS রিড ও রিসিভ"
+                                    android:textColor="@color/text_title"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="মেসেজ আসার সাথে সাথে রিড করার জন্য"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvPermSmsStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/card_rounded"
+                                android:backgroundTint="#DCFCE7"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="5dp"
+                                android:text="✓ চালু"
+                                android:textColor="#15803D"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Row 2: Battery Optimization -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/card_rounded"
+                            android:backgroundTint="#F8FAFC"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="10dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="🔋 ব্যাটারি অপ্টিমাইজেশন"
+                                    android:textColor="@color/text_title"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="ব্যাকগ্রাউন্ডে ২৪ ঘণ্টা সচল রাখার জন্য"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvPermBatteryStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/card_rounded"
+                                android:backgroundTint="#DCFCE7"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="5dp"
+                                android:text="✓ চালু"
+                                android:textColor="#15803D"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <!-- Row 3: Screen-Off Notification Reader -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/card_rounded"
+                            android:backgroundTint="#F8FAFC"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="10dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="🔔 স্ক্রিন-অফ রিডার"
+                                    android:textColor="@color/text_title"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="স্ক্রিন বন্ধ থাকলেও দ্রুত মেসেজ পড়ার জন্য"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="11sp" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvPermNotifStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/card_rounded"
+                                android:backgroundTint="#DCFCE7"
+                                android:paddingHorizontal="10dp"
+                                android:paddingVertical="5dp"
+                                android:text="✓ চালু"
+                                android:textColor="#15803D"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnNotificationAccess"
@@ -403,7 +542,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            android:layout_marginTop="10dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
@@ -415,7 +554,7 @@
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:includeFontPadding="false"
-                                android:text="⚡ অটো-স্টার্ট / সেভার"
+                                android:text="🚀 অটো-স্টার্ট গাইড"
                                 android:textColor="@color/text_white"
                                 android:textSize="11sp"
                                 android:textStyle="bold"
@@ -431,7 +570,7 @@
                                 android:layout_weight="1"
                                 android:gravity="center"
                                 android:includeFontPadding="false"
-                                android:text="⚙️ সার্ভিস SMS / অ্যাপ ইনফো"
+                                android:text="⚙️ অ্যাপ ইনফো / সেভার"
                                 android:textColor="@color/text_white"
                                 android:textSize="11sp"
                                 android:textStyle="bold"
