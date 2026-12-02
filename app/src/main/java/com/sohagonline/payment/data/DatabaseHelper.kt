@@ -10,7 +10,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
 
     companion object {
         private const val DATABASE_NAME = "sohag_payment.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
 
         private const val TABLE_SMS = "sms_logs"
         private const val COL_ID = "id"
@@ -19,6 +19,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         private const val COL_TIMESTAMP = "timestamp"
         private const val COL_STATUS = "status"
         private const val COL_RESPONSE = "response_message"
+        private const val COL_IS_HIDDEN = "is_hidden"
 
         @Volatile
         private var instance: DatabaseHelper? = null
@@ -38,7 +39,8 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
                 $COL_MESSAGE TEXT NOT NULL,
                 $COL_TIMESTAMP INTEGER NOT NULL,
                 $COL_STATUS TEXT NOT NULL,
-                $COL_RESPONSE TEXT
+                $COL_RESPONSE TEXT,
+                $COL_IS_HIDDEN INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent()
         db.execSQL(createTable)
@@ -46,8 +48,14 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_SMS")
-        onCreate(db)
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE $TABLE_SMS ADD COLUMN $COL_IS_HIDDEN INTEGER NOT NULL DEFAULT 0")
+            } catch (_: Exception) {
+                db.execSQL("DROP TABLE IF EXISTS $TABLE_SMS")
+                onCreate(db)
+            }
+        }
     }
 
     fun insertSms(record: SmsRecord): Long {
@@ -59,6 +67,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
             put(COL_TIMESTAMP, record.timestamp)
             put(COL_STATUS, record.status)
             put(COL_RESPONSE, record.responseMessage)
+            put(COL_IS_HIDDEN, 0)
         }
         return db.insert(TABLE_SMS, null, values)
     }
@@ -125,7 +134,7 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         val cursor = db.query(
             TABLE_SMS,
             null,
-            null,
+            "$COL_IS_HIDDEN = 0",
             null,
             null,
             null,
@@ -155,13 +164,13 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
         var success = 0
         var pending = 0
 
-        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS", null).use {
+        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS WHERE $COL_IS_HIDDEN = 0", null).use {
             if (it.moveToFirst()) total = it.getInt(0)
         }
-        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS WHERE $COL_STATUS = ?", arrayOf(SmsRecord.STATUS_SUCCESS)).use {
+        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS WHERE $COL_IS_HIDDEN = 0 AND $COL_STATUS = ?", arrayOf(SmsRecord.STATUS_SUCCESS)).use {
             if (it.moveToFirst()) success = it.getInt(0)
         }
-        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS WHERE $COL_STATUS = ?", arrayOf(SmsRecord.STATUS_PENDING)).use {
+        db.rawQuery("SELECT COUNT(*) FROM $TABLE_SMS WHERE $COL_IS_HIDDEN = 0 AND $COL_STATUS = ?", arrayOf(SmsRecord.STATUS_PENDING)).use {
             if (it.moveToFirst()) pending = it.getInt(0)
         }
         return Triple(total, success, pending)
@@ -183,6 +192,10 @@ class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME
 
     fun clearAll(): Int {
         val db = writableDatabase
-        return db.delete(TABLE_SMS, null, null)
+        val values = ContentValues().apply {
+            put(COL_IS_HIDDEN, 1)
+        }
+        // Soft-hide cleared records so duplicate checks still block re-importing old inbox/notification SMS
+        return db.update(TABLE_SMS, values, "$COL_IS_HIDDEN = 0", null)
     }
 }

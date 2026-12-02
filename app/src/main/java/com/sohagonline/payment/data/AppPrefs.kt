@@ -45,7 +45,7 @@ class AppPrefs(context: Context) {
 
     var lastUserClearTime: Long
         get() = prefs.getLong(KEY_LAST_USER_CLEAR_TIME, 0L)
-        set(value) = prefs.edit().putLong(KEY_LAST_USER_CLEAR_TIME, value).apply()
+        set(value) { prefs.edit().putLong(KEY_LAST_USER_CLEAR_TIME, value).commit() }
 
     fun isConfigured(): Boolean {
         return userEmail.isNotBlank() && deviceKey.isNotBlank() && serverUrl.isNotBlank()
