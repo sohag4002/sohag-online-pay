@@ -20,37 +20,43 @@ class SmsReceiver : BroadcastReceiver() {
         private const val TAG = "SmsReceiver"
         const val ACTION_REFRESH_UI = "com.sohagonline.payment.REFRESH_UI"
 
-        // Approved payment gateway & bank addresses
+        // Approved payment gateway & all Bangladeshi bank addresses
         val PAYMENT_SENDERS = setOf(
             "bkash", "nagad", "16167", "16216", "rocket", "upay", "16495",
-            "islami.bank", "ibbl", "tap", "09638900800", "01401195496", "mcash", "3737",
-            "citybank", "city touch", "citytouch", "dbbl", "bracbank", "ebl",
-            "bankasia", "basic", "abbank", "agrani", "sonali", "jamunabank", "ific",
-            "ucb", "sebl", "primebank", "dhakabank", "cellfin", "16259", "surecash", "okwallet"
+            "islami", "ibbl", "tap", "09638900800", "01401195496", "mcash", "3737",
+            "citybank", "city touch", "citytouch", "dbbl", "dutchbangla", "brac", "ebl",
+            "bankasia", "16205", "basic", "abbank", "abbl", "agrani", "sonali", "janata",
+            "pubali", "rupali", "jamuna", "ific", "ucb", "sebl", "southeast", "prime",
+            "dhaka", "mtbl", "ncc", "onebank", "trust", "meghna", "modhumoti", "nrbc",
+            "midland", "exim", "aibl", "fsibl", "sibl", "union", "mercantile", "premier",
+            "uttara", "padma", "scb", "hsbc", "cellfin", "16259", "surecash", "okwallet",
+            "26969", "16221", "16241", "16256", "16268", "16247", "bank"
         )
 
-        // Payment-related keywords
+        // Payment & banking keywords
         private val PAYMENT_KEYWORDS = listOf(
-            "trxid", "trx id", "transaction id", "received tk", "cash in",
-            "payment received", "cashin", "credited", "acct", "balance tk",
-            "fee tk", "successful", "bdt", "tk."
+            "trxid", "trx id", "txnid", "transaction id", "received tk", "cash in",
+            "payment received", "cashin", "credited", "deposited", "beftn", "npsb",
+            "rtgs", "a/c", "acct", "balance tk", "fee tk", "successful", "bdt", "tk."
         )
 
         fun isPaymentSms(sender: String, message: String): Boolean {
             val lowerSender = sender.lowercase().trim()
             val lowerMsg = message.lowercase()
 
-            // 1. Matches recognized sender
+            // 1. Matches recognized wallet/bank sender
             if (PAYMENT_SENDERS.any { lowerSender.contains(it) }) return true
 
-            // 2. Starts with standard shortcode or BD number
-            if (lowerSender.startsWith("16") || lowerSender.startsWith("01") || lowerSender.startsWith("+8801")) {
+            // 2. Starts with standard shortcode or BD number + has payment keyword
+            if (lowerSender.startsWith("16") || lowerSender.startsWith("26") ||
+                lowerSender.startsWith("01") || lowerSender.startsWith("+8801")) {
                 if (PAYMENT_KEYWORDS.any { lowerMsg.contains(it) }) return true
             }
 
-            // 3. Any sender whose message clearly contains transaction indicators
-            if (lowerMsg.contains("trxid") || lowerMsg.contains("trx id") ||
-                (lowerMsg.contains("received") && (lowerMsg.contains("tk") || lowerMsg.contains("bdt")))) {
+            // 3. Any sender whose message clearly contains transaction or bank credit indicators
+            if (lowerMsg.contains("trxid") || lowerMsg.contains("trx id") || lowerMsg.contains("txnid") ||
+                ((lowerMsg.contains("received") || lowerMsg.contains("credited") || lowerMsg.contains("deposited")) &&
+                    (lowerMsg.contains("tk") || lowerMsg.contains("bdt")))) {
                 return true
             }
 
